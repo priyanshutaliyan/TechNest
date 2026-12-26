@@ -1,6 +1,6 @@
 # CloudNest AI email setup
 
-In EmailJS connect your sending service and enable Server-side API access in Account security. Copy service ID, public and private keys into server/.env only. Create the three HTML templates below. Use **{{to_email}}** as To Email, your verified service identity as From, and the heading as the fixed subject. Save each template ID under its listed variable. Set SUPPORT_EMAIL to a monitored inbox, EMAIL_DRIVER=emailjs and CLIENT_URL to the trusted frontend origin (HTTPS in production). Disable link rewriting and tracking. Restart with npm run dev from the root after following [Windows setup](SETUP_WINDOWS.md).
+In EmailJS connect your sending service and enable Server-side API access in Account security. Copy service ID, public and private keys into backend/.env only. Create the three HTML templates below. Use **{{to_email}}** as To Email, your verified service identity as From, and the heading as the fixed subject. Save each template ID under its listed variable. Set SUPPORT_EMAIL to a monitored inbox, EMAIL_DRIVER=emailjs and CLIENT_URL to the trusted frontend origin (HTTPS in production). Disable link rewriting and tracking. Restart with npm run dev from the root after following [Windows setup](SETUP_WINDOWS.md).
 
 ## Verify your CloudNest AI email
 

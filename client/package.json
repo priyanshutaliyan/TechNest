@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --configLoader native",
     "build": "vite build --configLoader native",
-    "test": "vitest run --configLoader native --environment jsdom"
+    "test": "vitest run tests/ --configLoader native --environment jsdom"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

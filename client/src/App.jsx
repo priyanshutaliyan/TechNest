@@ -29,7 +29,7 @@ import Landing from "./Landing";
 import Home, { Preview, size } from "./Home";
 import Settings from "./Settings";
 import { Brand } from "./ui";
-import { forms } from "../../shared/validation/account";
+import { forms } from "../../backend/shared/validation/account";
 const ui = createSlice({
   name: "ui",
   initialState: { light: localStorage.theme === "light", collapsed: false },

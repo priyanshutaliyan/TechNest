@@ -51,17 +51,17 @@ export default function Cloud({
     [fav, star] = useState(false);
   const all = bin ? data.bin : data.files,
     selected = all.find((x) => x._id === params.get("id"));
-  function send(file, fileId) {
-    const key = crypto.randomUUID(),
-      controller = new AbortController(),
+  function send(file, fileId, key = crypto.randomUUID(), destination = parent) {
+    const controller = new AbortController(),
       body = new FormData();
     body.append("file", file);
-    if (parent) body.append("parent", parent);
+    body.append("requestId", key);
+    if (destination) body.append("parent", destination);
     if (fileId) body.append("fileId", fileId);
     const progress = (percent, error) =>
       update((old) => ({
         ...old,
-        [key]: { file, fileId, controller, percent, error },
+        [key]: { file, fileId, destination, controller, percent, error },
       }));
     progress(0);
     action(async () => {
@@ -139,7 +139,7 @@ export default function Cloud({
         <div key={key}>
           {j.file.name} <progress value={j.percent} max={100} />
           {j.error ? (
-            <button onClick={() => send(j.file, j.fileId)}>
+            <button onClick={() => send(j.file, j.fileId, key, j.destination)}>
               Retry · {j.error}
             </button>
           ) : (

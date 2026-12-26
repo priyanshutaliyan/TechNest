@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { Eye, EyeOff, Check, Circle } from "lucide-react";
-import { forms, rules } from "../../shared/validation/account";
+import { forms, rules } from "../../backend/shared/validation/account";
 import { api, token } from "./api";
 import { Brand, Button } from "./ui";
 const titles = {

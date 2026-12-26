@@ -1,5 +1,5 @@
 export default {
-  testDir: "./e2e",
+  testDir: "./client/e2e",
   workers: 1,
   timeout: 90000,
   use: {

@@ -9,7 +9,7 @@ import {
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { columns } from "../../../shared/tasks";
+import { columns } from "../../../backend/shared/tasks";
 function Column({ name, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: name });
   return (

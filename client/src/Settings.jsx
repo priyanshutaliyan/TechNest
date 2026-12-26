@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import { api, run, date, copy } from "./api";
 export default function Settings({ data, user, action, refresh, theme }) {
   const [sessions, set] = useState(),
@@ -170,8 +171,26 @@ export default function Settings({ data, user, action, refresh, theme }) {
                 );
                 if (name)
                   run(async () => {
-                    await api.delete("/workspaces", { data: { name } });
-                    refresh();
+                    const { id } = await api.delete("/workspaces", { data: { name } });
+                    const notice = toast.loading("Workspace deletion pending");
+                    try {
+                      for (let attempt = 0; attempt < 15; attempt++) {
+                        await new Promise((resolve) => setTimeout(resolve, 1000));
+                        const { state } = await api.get("/workspaces/" + id + "/cleanup");
+                        if (state === "complete") {
+                          toast.success("Workspace deleted");
+                          return;
+                        }
+                        if (state === "failed") {
+                          toast.error("Cleanup failed. It will retry automatically.");
+                          return;
+                        }
+                      }
+                      toast("Deletion continues in the background");
+                    } finally {
+                      toast.dismiss(notice);
+                      refresh();
+                    }
                   });
               }}
             >
