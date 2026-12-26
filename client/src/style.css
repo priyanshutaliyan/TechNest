@@ -1,0 +1,77 @@
+@import "tailwindcss";
+:root {
+  --bg: #080c16;
+  --panel: #111827;
+  --raised: #1e293b;
+  --ink: #f8fafc;
+  --dim: #94a3b8;
+  --line: #263249;
+  --accent: #a78bfa;
+  color-scheme: dark;
+}
+:root.light {
+  --bg: #f6f8fc;
+  --panel: white;
+  --raised: #edf0fa;
+  --ink: #101829;
+  --line: #dbe2ee;
+  --dim: #526177;
+  --accent: #6d28d9;
+  color-scheme: light;
+}
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font:
+      14px/1.6 "Inter Variable",
+      sans-serif;
+  }
+  h1 {
+    @apply text-3xl font-bold tracking-tight;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
+  small,
+  p {
+    color: var(--dim);
+  }
+  button,
+  .btn {
+    @apply cursor-pointer inline-flex justify-center items-center gap-2 rounded-xl px-3 py-2 font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:scale-[.98] disabled:opacity-50 disabled:cursor-wait;
+    background: var(--raised);
+  }
+  input,
+  select,
+  textarea {
+    @apply rounded-xl px-3 py-2 border max-w-full min-w-0;
+    background: var(--bg);
+    border-color: var(--line);
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-violet-500;
+  }
+  pre,
+  code {
+    font-family: "JetBrains Mono", monospace;
+    white-space: pre-wrap;
+  }
+}
+.primary {
+  @apply bg-violet-600 text-white hover:bg-violet-500;
+}
+.card {
+  @apply rounded-2xl border p-5 transition duration-300 hover:shadow-lg hover:border-violet-500/50;
+  background: var(--panel);
+  border-color: var(--line);
+}
+.accent {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

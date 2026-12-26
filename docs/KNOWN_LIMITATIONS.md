@@ -1,0 +1,26 @@
+# Current release limits
+
+This is a runnable local assessment project. Production readiness, all requested micro-interactions and live third-party results are not certified.
+
+## Providers and data
+
+- Live EmailJS delivery, S3 operations, Atlas vector queries, Gemini generation and GitHub sync, signed callbacks and log access require configured services. Local tests use a process-only mailbox, an isolated mongod, local objects and deterministic retrieval. No external deployment or CI run was performed.
+- Without mail configuration registrations stay pending. The optional local seed is the interactive login path. The in-memory mail queue serializes requests in one process and retries temporary errors. Restarting loses queued work. There is no distributed queue, delivery dashboard or refresh-token rotation. Sessions expire and require sign-in again.
+- GitHub supports direct repository import and an operator-bound token for one private repository/workspace pair. OAuth installation is absent. Test results are job and step conclusions. Full test report parsing and historical deployment timelines are absent. Error-line redaction is heuristic. A missed webhook may require manual sync.
+- The server buffers uploads and text extraction. S3 redirects can remain valid briefly after revocation. Only text PDFs are searchable. Scans, OCR, legacy DOC, spreadsheets, archives and executable formats are unsupported. DOCX and PDF previews show extracted text. Image previews support PNG, GIF, JPEG and WebP. No malware scanner runs. Use trusted assessment materials.
+- Permanent file deletion requires the exact filename. Deleting a workspace explicitly deletes associated records and object versions. There is no automatic permanent purge. A storage failure midway through a multi-record operation can leave orphaned files. Back up data before production use.
+
+## AI and collaboration
+
+- Gemini requests can incur charges. Redaction cannot reliably identify all sensitive content. Do not supply confidential material. Source cards identify retrieved normalized text ranges. Generated claims still need human verification. Local keyword mode can return weak matches. No independent general-knowledge mode or model token streaming is implemented. Responses are validated as a complete JSON result. Stopping cancels the browser request and signals generation, but may not stop upstream billing.
+- Processing runs during upload with a 500-chunk limit. Long lines are split and overlapping normalized passages may repeat. Existing files need reindexing after model changes. No durable ingestion worker or automatic retry on process failure exists. Search only checks a bounded set of candidates. Conversation history persists, but each question retrieves independently. Historical answers and conflicts may preserve old excerpts after a file is removed.
+- Conflict detection pairs differing numeric requirements for selected technologies and fields. Gemini can assess those candidates. This does not cover arbitrary semantic disagreements. Treat findings as suggestions. Storage estimates omit requests, network, region differences and storage classes. Unused means 30 days without recorded access. Reclaimable bytes include old versions and recycled files. No automatic cleanup is performed.
+- Team chat uses replies and reactions. Polls use reactions, assignment uses a review action, and decisions are ordinary searchable messages. Nested thread browsing, per-recipient delivery receipts, inline image galleries, full mention lookup and a dedicated vote tally are incomplete. Files linked in DMs retain workspace-wide file permissions. In-chat AI does not automatically fetch raw job logs or arbitrary historical version comparisons. Use DevOps and Knowledge Center for those.
+- Chat-to-task suggestions use text patterns, exact display-name matches and ISO dates. Relative or ambiguous deadlines need manual entry. Subtasks and labels are text. Catch-Up uses explicit acknowledgements and bounded activity, not a full historical reconstruction. Some deep links open a section without focusing a specific older record. Notification history shows the latest 100 in the panel. Read-state and membership updates may need a refresh in another open tab.
+
+## Operations and quality
+
+- Designed for one backend process. Socket presence, rate limiting, email dispatch, expiry sweeps and jobs are process-local. Proxy deployments need trusted proxy configuration and per-client rate-limit review. The workspace snapshot still reads entire file, version and task lists. Task comment/history arrays and message reader arrays need separate collections at larger scale.
+- Health trend points are recorded on workspace reads, once per UTC day. Reports use available snapshot data and recent activity. No synthetic historical points are created.
+- Browser tests cover Chromium routes and selected interactions. Some actions use native browser prompts. Full accessibility, every button and error state, visual regression, touch gestures, multi-browser compatibility and load behavior remain unverified. Development linting uses ESLint 9 for React plugin compatibility. Review dependency updates before deployment.
+- Code0 extension activities require real developer evidence. See [the blank record](AI_USAGE.md).
