@@ -112,7 +112,7 @@ export function chat(server) {
           ...new Set(peers(w).map((x) => x.data.uid)),
         ]);
   };
-  bus.on("update", (w, type, only) => {
+  bus.on("update", (w, type, only, payload) => {
     if (type === "deleted") {
       for (const socket of peers(w)) {
         socket.data.w = null;
@@ -131,6 +131,7 @@ export function chat(server) {
             file: "file:uploaded",
             build: "build:updated",
           }[type] || type,
+          ...(payload === undefined ? [] : [payload]),
         );
       }
   });

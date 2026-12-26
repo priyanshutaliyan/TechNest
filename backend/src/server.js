@@ -11,8 +11,10 @@ app.use(express.static("client/dist"));
 app.get("/{*path}", (r, s) => s.sendFile(resolve("client/dist/index.html")));
 import { worker } from "./jobs.js";
 import { cleanupOne } from "./workspace.js";
+import { indexOne } from "./ai.js";
 await connect();
 const stopCleanup = worker(cleanupOne);
+const stopIndex = worker(indexOne);
 server.listen(env.PORT || 5000, () =>
   log.info({
     port: server.address().port,
@@ -20,6 +22,7 @@ server.listen(env.PORT || 5000, () =>
   }),
 );
 export async function shutdown() {
+  await stopIndex();
   await stopCleanup();
   await sockets.close();
   await close();

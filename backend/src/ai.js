@@ -4,11 +4,12 @@ import { GoogleGenAI } from "@google/genai";
 import { env, number } from "./config.js";
 import { api, ok, check } from "./app.js";
 import { providers, Activity } from "./workspace.js";
-import { active, File, indexers, contents } from "./files.js";
+import { active, File, contents } from "./files.js";
 import { extract, image } from "./storage.js";
-import { oid, title } from "./auth.js";
+import { bus, oid, title } from "./auth.js";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 const gemini = env.GEMINI_API_KEY
   ? new GoogleGenAI({
       apiKey: env.GEMINI_API_KEY,
@@ -79,12 +80,16 @@ export function split(text) {
   if (chunk.trim()) parts.push({ start, end: lines.length, text: chunk });
   return parts;
 }
-export async function index(f) {
+export async function index(f, claim) {
   const q = { workspace: f.workspace, file: f._id },
-    filter = { _id: f._id, current: f.current, deleted: null };
+    filter = {
+      _id: f._id,
+      current: f.current,
+      deleted: null,
+      ...(claim ? { indexClaim: claim } : {}),
+    };
   await Chunk.deleteMany(q);
   if (f.deleted || image(f.type)) return;
-  await File.updateOne(filter, { status: "Processing" });
   try {
     const chunks = split(await extract(f.type, await contents(f)));
     check(chunks.length && chunks.length <= 500);
@@ -95,13 +100,54 @@ export async function index(f) {
     await Chunk.insertMany(
       chunks.map((c) => ({ ...q, version: f.current, ...c })),
     );
-    await File.updateOne(filter, { status: "Indexed", error: null });
+    const updated = await File.updateOne(filter, {
+      status: "Indexed",
+      error: null,
+    });
+    if (updated.matchedCount)
+      bus.emit("update", f.workspace, "file:indexed", null, {
+        status: "Indexed",
+      });
   } catch {
     await File.updateOne(filter, {
       status: "Failed",
       error:
         "Check text extraction, 500 chunk limit or embedding configuration.",
     });
+  }
+}
+export async function indexOne(beforeIndex = async () => {}) {
+  const now = new Date(),
+    claim = randomUUID(),
+    file = await File.findOneAndUpdate(
+      { deleted: null, indexNext: { $lte: now } },
+      {
+        $set: {
+          indexNext: new Date(+now + 120000),
+          indexClaim: claim,
+          status: "Processing",
+        },
+        $inc: { indexAttempts: 1 },
+      },
+      { sort: { indexNext: 1 }, returnDocument: "after" },
+    );
+  if (!file) return;
+  try {
+    await beforeIndex(file);
+    if (
+      await File.exists({
+        _id: file._id,
+        current: file.current,
+        deleted: null,
+        indexClaim: claim,
+      })
+    )
+      await index(file, claim);
+  } finally {
+    await File.updateOne(
+      { _id: file._id, indexClaim: claim },
+      { $set: { indexNext: null, indexClaim: null } },
+    );
   }
 }
 export async function answer(r, question, ids = [], signal) {
@@ -222,7 +268,6 @@ export async function answer(r, question, ids = [], signal) {
   return { text, sources, mode };
 }
 export function ai() {
-  indexers.push(index);
   providers.push(async (r) => {
     const q = { workspace: r.w, user: r.user.id };
     return {

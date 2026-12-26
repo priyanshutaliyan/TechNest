@@ -1,12 +1,12 @@
 import { env, test } from "../src/config.js";
 import mongoose from "mongoose";
-import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 let daemon;
 export async function connect() {
   let uri = test ? "" : env.MONGODB_URI;
   if (!uri) {
+    const { MongoMemoryServer } = await import("mongodb-memory-server-core");
     const systemBinary = resolve(
       import.meta.dirname,
       "../../.local/mongod.exe",
