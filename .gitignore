@@ -1,11 +1,31 @@
+# Installed packages and local caches. Keep package-lock.json tracked.
 node_modules/
+.npm/
+.vite/
+.cache/
+
+# Build and test output
+build/
 dist/
-.env*
-!.env.example
-*.pem
-*.key
-*.log
-.local/
 coverage/
 test-results/
 playwright-report/
+
+# Local configuration and credentials
+.env*
+!.env.example
+.npmrc
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Runtime files, uploads and editor settings
+*.log
+.local/
+uploads/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
