@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import request from "supertest";
 import { app } from "../src/app.js";
+import { origin } from "../src/config.js";
 import { connect, close, User } from "../database/db.js";
 import { drain, mailbox } from "../src/mail.js";
 import http from "node:http";
@@ -39,6 +40,9 @@ async function register(data, client) {
 }
 try {
   await agent.get("/api/v1/users").expect(401);
+  await auth("login", first).set("Origin", "https://unrelated.vercel.app").expect(403);
+  await agent.post("/api/v1/auth/login").set("Origin", origin).send(first).expect(403);
+  await auth("login", first).set("Origin", origin).expect("Access-Control-Allow-Origin", origin).expect(401);
   await auth("register", { ...first, password: "bad" }).expect(400);
   await register(first, agent);
   await Promise.all(

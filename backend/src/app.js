@@ -1,4 +1,4 @@
-import "./config.js";
+import { corsOrigin } from "./config.js";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -21,7 +21,7 @@ export function check(value, status = 400, message = "Invalid request") {
 app.use(
   helmet(),
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: corsOrigin,
     credentials: true,
   }),
   rateLimit({ limit: 600, windowMs: 60000 }),

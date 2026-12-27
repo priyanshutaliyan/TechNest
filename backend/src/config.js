@@ -6,7 +6,17 @@ dotenv.config({ path: resolve(import.meta.dirname, "../.env"), quiet: true });
 export const env = process.env,
   prod = env.NODE_ENV === "production",
   test = env.NODE_ENV === "test";
-export const origin = z.url().parse(env.CLIENT_URL || "http://localhost:5173");
+const clientUrl = new URL(z.url().parse(env.CLIENT_URL || "http://localhost:5173"));
+if (clientUrl.href !== clientUrl.origin + "/" || !["http:", "https:"].includes(clientUrl.protocol))
+  throw Error("Use a bare CLIENT_URL origin");
+export const origin = clientUrl.origin;
+const allowed = new Set([origin]);
+if (!prod && ["localhost", "127.0.0.1"].includes(clientUrl.hostname)) {
+  for (const host of ["localhost", "127.0.0.1"])
+    for (const port of [5173, 5188]) allowed.add("http://" + host + ":" + port);
+}
+export const trustedOrigin = (value) => !value || allowed.has(value);
+export const corsOrigin = (value, callback) => callback(null, trustedOrigin(value));
 export const secret = env.JWT_ACCESS_SECRET || randomBytes(48).toString("hex");
 export function requireKeys(...keys) {
   for (const key of keys) if (!env[key]) throw Error("Configure " + key);
@@ -20,8 +30,6 @@ if (prod) {
   )
     throw Error("Unsafe production configuration");
 }
-if (new URL(origin).origin !== origin)
-  throw Error("Use a bare CLIENT_URL origin");
 if (env.EMAIL_DRIVER === "emailjs")
   requireKeys(
     ...[

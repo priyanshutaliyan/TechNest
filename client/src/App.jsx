@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { motion, MotionConfig } from "framer-motion";
-import { api, run, token, report, localEndpoint } from "./api";
+import { api, run, token, report, localEndpoint, vercelProxy } from "./api";
 import Auth from "./Auth";
 import Landing from "./Landing";
 import Home, { Preview, size } from "./Home";
@@ -185,6 +185,7 @@ function Shell() {
       if (!active) return;
       client = io(localEndpoint(import.meta.env.VITE_SOCKET_URL), {
         withCredentials: true,
+        ...(vercelProxy ? { transports: ["polling"] } : {}),
       });
       setSocket(client);
       client.on("connect", () => {

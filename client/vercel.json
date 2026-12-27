@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "https://technest-qtvb.onrender.com/api/v1/:path*" },
+    { "source": "/socket.io/:path*", "destination": "https://technest-qtvb.onrender.com/socket.io/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

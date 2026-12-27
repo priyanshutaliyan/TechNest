@@ -1,4 +1,4 @@
-import { env, origin, secret, prod } from "./config.js";
+import { env, origin, secret, prod, trustedOrigin } from "./config.js";
 import { api, ok, check } from "./app.js";
 import { User, Session, Event, Space, Member, Invite } from "../database/db.js";
 import { acquire } from "./jobs.js";
@@ -37,7 +37,7 @@ export function mountAuth() {
     if (!["GET", "HEAD"].includes(r.method))
       check(
         r.get("x-cloudnest") === "1" &&
-          (!r.get("origin") || r.get("origin") === origin),
+          trustedOrigin(r.get("origin")),
         403,
         "Untrusted request",
       );

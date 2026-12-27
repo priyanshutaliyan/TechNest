@@ -1,7 +1,7 @@
 import { Channel, Message } from "../database/models/chat.js";
 export { Channel, Message };
 import { Server } from "socket.io";
-import { origin } from "./config.js";
+import { corsOrigin, trustedOrigin } from "./config.js";
 import { api, ok, check } from "./app.js";
 import { bus, access, authenticate, oid, title } from "./auth.js";
 import { announce, providers } from "./workspace.js";
@@ -66,9 +66,9 @@ export async function send(r, input, bot = false) {
 }
 export function chat(server) {
   const io = new Server(server, {
-    cors: { origin, credentials: true },
+    cors: { origin: corsOrigin, credentials: true },
     allowRequest: (req, cb) =>
-      cb(null, !req.headers.origin || req.headers.origin === origin),
+      cb(null, trustedOrigin(req.headers.origin)),
   });
   const sockets = () => [...io.sockets.sockets.values()];
   const identity = (s) =>

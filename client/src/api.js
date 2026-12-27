@@ -1,8 +1,9 @@
 import axios from "axios";
 import { toast } from "react-hot-toast";
-// Keep local sessions on the Vite host even when .env uses the other loopback name.
+// Vercel rewrites keep the HTTP-only session on the frontend host.
+export const vercelProxy = location.hostname.endsWith(".vercel.app");
 export function localEndpoint(url, fallback) {
-  if (!url) return fallback;
+  if (vercelProxy || !url) return fallback;
   if (import.meta.env.DEV) {
     const target = new URL(url, location.href);
     const loopback = ["localhost", "127.0.0.1", "[::1]"];
