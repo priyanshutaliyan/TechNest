@@ -205,13 +205,21 @@ export function chat(server) {
     const peer = r.body.peer && oid.parse(r.body.peer);
     if (peer) check(await Member.exists({ workspace: r.w, user: peer }));
     const people = peer ? [peer, r.user.id].sort() : [];
-    const c = await Channel.create({
+    const channelData = {
       workspace: r.w,
       user: r.user.id,
       people,
       name: peer ? "Direct" : title.parse(r.body.name),
       pair: peer ? people.join("-") : undefined,
-    });
+    };
+    // Both teammates can open the same conversation at the same time.
+    const c = peer
+      ? await Channel.findOneAndUpdate(
+          { workspace: r.w, pair: channelData.pair },
+          { $setOnInsert: channelData },
+          { upsert: true, returnDocument: "after" },
+        )
+      : await Channel.create(channelData);
     bus.emit("update", r.w, "channel", peer ? people : null);
     ok(s, c);
   });

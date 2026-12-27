@@ -42,6 +42,11 @@ export const run = async (fn, message) => {
 };
 export const copy = (text) =>
   run(() => navigator.clipboard.writeText(text), "Copied");
-export const token = new URLSearchParams(location.hash.slice(1)).get("token");
-if (token) history.replaceState(null, "", location.pathname);
+const invitation = new URLSearchParams(location.hash.slice(1)).get("token");
+if (location.pathname === "/join" && invitation) {
+  sessionStorage.setItem("workspaceInvite", invitation);
+  history.replaceState(history.state, "", location.pathname);
+}
+export const pendingInvite = () => sessionStorage.getItem("workspaceInvite");
+export const clearInvite = () => sessionStorage.removeItem("workspaceInvite");
 export const date = (value) => new Date(value).toLocaleString();

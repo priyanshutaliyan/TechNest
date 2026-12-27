@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { api, date, run } from "../api";
+import { api, copy, date, run } from "../api";
 import { Link } from "react-router-dom";
 export default function Chat({
   user,
@@ -7,10 +7,12 @@ export default function Chat({
   socket,
   write,
   action,
+  load: refreshWorkspace,
   search,
   go,
 }) {
   const [key, set] = useState("general"),
+    [invite, setInvite] = useState(""),
     [text, type] = useState(""),
     [reply, respond] = useState(),
     [q, filter] = useState(""),
@@ -19,6 +21,9 @@ export default function Chat({
     [rows, put] = useState([]),
     [pending, busy] = useState(false);
   const timer = useRef(),
+    activeChannel = useRef(key),
+    request = useRef(0),
+    lastTyping = useRef(0),
     id = new URLSearchParams(search).get("id");
   const who = (uid) =>
     data.members.find((m) => m.id === uid)?.name || "Former member";
@@ -36,17 +41,33 @@ export default function Chat({
   }, [id]);
   const load = (before) =>
     run(async () => {
+      const sequence = ++request.current;
       const res = await api.get("/messages", {
         params: { channel: key, before, q },
       });
-      put((old) => (before ? [...old, ...res] : res));
+      if (sequence === request.current)
+        put((old) => (before ? [...old, ...res] : res));
     });
   useEffect(() => {
     load();
-  }, [key, data.messages, q]);
+    if (socket) return;
+    let ticks = 0;
+    const poll = setInterval(() => {
+      if (!document.hidden && navigator.onLine) {
+        if (++ticks % 3 === 0) refreshWorkspace();
+        else load();
+      }
+    }, 5000);
+    return () => clearInterval(poll);
+  }, [key, data.messages, q, socket]);
   useEffect(() => {
+    activeChannel.current = key;
+    put([]);
     respond(null);
     type("");
+    attach("");
+  }, [key]);
+  useEffect(() => {
     signal("");
     if (!socket) return;
     socket.emit("channel:join", { channel: key });
@@ -58,7 +79,10 @@ export default function Chat({
       }
     };
     socket.on("typing:start", show);
-    return () => socket.off("typing:start", show);
+    return () => {
+      clearTimeout(timer.current);
+      socket.off("typing:start", show);
+    };
   }, [key, socket]);
   const choose = (channel) => {
     go("/chat");
@@ -87,14 +111,16 @@ export default function Chat({
     run(async () => {
       let result;
       try {
-        result = await socket
-          .timeout(4500)
-          .emitWithAck("message:send", payload);
+        if (socket?.connected)
+          result = await socket
+            .timeout(4500)
+            .emitWithAck("message:send", payload);
       } catch {
-        result = await api.post("/messages", payload);
+        // The same clientId makes retries safe if the acknowledgement was lost.
       }
-      if (result.error) throw Error(result.error);
-      type("");
+      if (!result || result.error) await api.post("/messages", payload);
+      if (activeChannel.current !== key) return;
+      type((draft) => draft === text ? "" : draft);
       respond(null);
       attach("");
       load();
@@ -102,19 +128,53 @@ export default function Chat({
   }
   return (
     <div className="grid xl:grid-cols-[180px_minmax(0,1fr)_200px] gap-3">
-      <div className="card space-y-2">
+      <div className="card space-y-2 min-w-0">
+        <h2>{data.space.name}</h2>
+        <p className="text-sm">
+          {data.members.length} members · {data.online?.length || 0} online
+        </p>
+        {["Owner", "Admin"].includes(data.role) &&
+          (invite ? (
+            <div className="space-y-2">
+              <input
+                className="w-full"
+                aria-label="Team invite link"
+                readOnly
+                value={invite}
+                onFocus={(e) => e.target.select()}
+              />
+              <button className="primary" onClick={() => copy(invite)}>
+                Copy invite link
+              </button>
+              <p className="text-xs">
+                Anyone with this link can join this workspace as a Member for
+                the next 24 hours.
+              </p>
+            </div>
+          ) : (
+            <button
+              className="primary"
+              onClick={() =>
+                run(async () => {
+                  setInvite(await api.post("/invitations", { role: "Member" }));
+                })
+              }
+            >
+              Invite teammates
+            </button>
+          ))}
         <h2>Channels</h2>
-        {channels.map((c) => (
-          <button
-            key={c._id}
-            className={"w-full " + (c._id === key ? "primary" : "")}
-            onClick={() => choose(c._id)}
-          >
-            {c.people.length
-              ? who(c.people.find((x) => x !== user._id))
-              : "# " + c.name}
-          </button>
-        ))}
+        {channels
+          .filter((c) => !c.people.length)
+          .map((c) => (
+            <button
+              key={c._id}
+              className={"w-full " + (c._id === key ? "primary" : "")}
+              onClick={() => choose(c._id)}
+            >
+              # {c.name}
+            </button>
+          ))}
         {write && (
           <button
             onClick={() => {
@@ -131,6 +191,10 @@ export default function Chat({
           .map((m) => (
             <button
               key={m.id}
+              className={
+                "block w-full text-left " +
+                (current.people.includes(m.id) ? "primary" : "")
+              }
               onClick={() => {
                 const c = channels.find((c) => c.people.includes(m.id));
                 if (c) choose(c._id);
@@ -143,6 +207,16 @@ export default function Chat({
           ))}
       </div>
       <section className="card min-w-0">
+        <h2>
+          {current.people.length
+            ? who(current.people.find((uid) => uid !== user._id))
+            : "# " + current.name}
+        </h2>
+        <p className="mb-3 text-sm">
+          {current.people.length
+            ? "Private conversation"
+            : "Everyone in this workspace can read this channel."}
+        </p>
         <div className="flex flex-wrap gap-2">
           <input
             placeholder="Search messages"
@@ -267,7 +341,23 @@ export default function Chat({
               value={text}
               onChange={(e) => {
                 type(e.target.value);
-                socket?.emit("typing:start", { channel: key });
+                if (
+                  socket?.connected &&
+                  Date.now() - lastTyping.current > 1000
+                ) {
+                  lastTyping.current = Date.now();
+                  socket.emit("typing:start", { channel: key });
+                }
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  e.currentTarget.form.requestSubmit();
+                }
               }}
             />
             <div className="flex flex-wrap gap-2">
@@ -294,9 +384,13 @@ export default function Chat({
         )}
       </section>
       <aside className="card space-y-3">
-        <h2>{current.name}</h2>
+        <h2>{current.people.length ? "Participants" : "Team members"}</h2>
         {members.map((m) => (
-          <p key={m.id}>{m.name}</p>
+          <p key={m.id}>
+            {m.name}
+            {m.id === user._id && " (you)"} ·{" "}
+            {data.online?.includes(m.id) ? "Online" : "Offline"}
+          </p>
         ))}
         <h2>Pinned</h2>
         {rows

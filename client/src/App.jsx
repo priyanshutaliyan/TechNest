@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { motion, MotionConfig } from "framer-motion";
-import { api, run, token, report, localEndpoint, vercelProxy } from "./api";
+import { api, run, pendingInvite, clearInvite, report, localEndpoint, vercelProxy } from "./api";
 import Auth from "./Auth";
 import Landing from "./Landing";
 import Home, { Preview, size } from "./Home";
@@ -142,7 +142,7 @@ function Shell() {
         headers: { "x-workspace": w },
       });
       if (current.current === w) {
-        put(result);
+        put((old) => ({ ...result, online: old?.online || [] }));
         fail("");
       }
     } catch (e) {
@@ -187,16 +187,22 @@ function Shell() {
         withCredentials: true,
         ...(vercelProxy ? { transports: ["polling"], addTrailingSlash: false } : {}),
       });
-      setSocket(client);
       client.on("connect", () => {
-        status(true);
-        client.emit("workspace:join", { w }, load);
+        client.emit("workspace:join", { w }, (result) => {
+          if (!active || !result?.ok) return;
+          status(true);
+          setSocket(client);
+          load();
+        });
       });
       client.on("notification:created", load);
       client.on("presence:changed", (ids) =>
         put((old) => old && { ...old, online: ids }),
       );
       client.on("disconnect", (reason) => {
+        if (!active) return;
+        setSocket(null);
+        put((old) => old && { ...old, online: [] });
         status(false);
         if (
           reason === "io server disconnect" &&
@@ -208,6 +214,7 @@ function Shell() {
     });
     return () => {
       active = false;
+      setSocket(null);
       client?.disconnect();
     };
   }, [me, w]);
@@ -234,16 +241,7 @@ function Shell() {
       </>
     );
   if (me === undefined) return busy;
-  if (!me)
-    return (
-      <Auth
-        mode="login"
-        refresh={async () => {
-          await refresh();
-          if (token) go("/join");
-        }}
-      />
-    );
+  if (!me) return <Auth mode="login" refresh={refresh} />;
   const create = () => {
     const name = prompt("Workspace name");
     if (name)
@@ -256,17 +254,24 @@ function Shell() {
   };
   if (path === "join")
     return (
-      <button
+      <main className="card max-w-md mx-auto mt-24 space-y-4">
+      <h1>Join team chat</h1>
+      <p>Signed in as {me.user.name}</p>
+      {pendingInvite() ? <button className="primary"
         onClick={() =>
           run(async () => {
+            const token = pendingInvite();
             switchTo(await api.post("/invitations/join", { token }));
+            clearInvite();
             await refresh();
-            go("/dashboard");
+            go("/chat", { replace: true });
           })
         }
       >
         Accept workspace invitation
-      </button>
+      </button> : <p>Open the invitation link shared by your team.</p>}
+      <button onClick={() => { clearInvite(); go("/dashboard", { replace: true }); }}>Cancel</button>
+      </main>
     );
   const logout = () =>
     run(async () => {

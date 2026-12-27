@@ -184,6 +184,14 @@ try {
   );
   a.disconnect();
   b.disconnect();
+  const team = (await get("workspaces")).body.data.members;
+  const owner = team.find((member) => member.role === "Owner");
+  const teammate = team.find((member) => member.role === "Member");
+  const [sender, recipient] = await Promise.all([
+    post("channels", { peer: teammate.id }).expect(200),
+    post("channels", { peer: owner.id }, other).expect(200),
+  ]);
+  assert.equal(sender.body.data._id, recipient.body.data._id);
   const ask = (question) => post("ai", { question, files: [doc._id] });
   const answer = (await ask("What is the service port?").expect(200)).body.data;
   assert.equal(answer.sources[0].file, doc._id);

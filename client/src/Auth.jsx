@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { Eye, EyeOff, Check, Circle } from "lucide-react";
 import { forms, rules } from "../../backend/shared/validation/account";
-import { api, token } from "./api";
+import { api, pendingInvite } from "./api";
 import { Brand, Button } from "./ui";
 const titles = {
   register: "Create account",
@@ -86,10 +86,10 @@ export default function Auth({ mode: initial, refresh }) {
       }
       if (mode === "login" || mode === "register") {
         const { spaces } = await api.get("/users");
-        if (!spaces.length && !token)
+        if (!spaces.length && !pendingInvite())
           await api.post("/workspaces", { name: "My Workspace" });
         await refresh();
-        navigate("/dashboard", { replace: true });
+        navigate(pendingInvite() ? "/join" : "/dashboard", { replace: true });
         return;
       }
       navigate("/login", { replace: true });
