@@ -8,6 +8,10 @@ import pino from "pino";
 export const log = pino(),
   app = express(),
   api = express.Router();
+
+if (process.env.RENDER === "true") {
+  app.set("trust proxy", 1);
+}
 export const ok = (res, data = null, status = 200) =>
   res.status(status).json({ success: true, message: "OK", data });
 export function check(value, status = 400, message = "Invalid request") {
