@@ -28,9 +28,8 @@ if (env.EMAIL_DRIVER === "emailjs")
       "SERVICE_ID",
       "PUBLIC_KEY",
       "PRIVATE_KEY",
-      "VERIFY_TEMPLATE_ID",
       "RESET_TEMPLATE_ID",
-      "PASSWORD_CHANGED_TEMPLATE_ID",
+      ...(prod ? ["PASSWORD_CHANGED_TEMPLATE_ID"] : []),
     ].map((k) => "EMAILJS_" + k),
     "SUPPORT_EMAIL",
   );

@@ -30,15 +30,12 @@ const first = {
   confirmPassword: password,
 };
 async function register(data, client) {
-  await auth("register", data, client).expect(202);
+  const count = mailbox.length;
+  const response = await auth("register", data, client).expect(200);
   await drain();
-  await auth("login", data, client).expect(403);
-  const token = mailbox.at(-1).verification_url.split("=")[1];
-  await auth("resend-verification", data, client).expect(202);
-  await drain();
-  assert.equal(mailbox.at(-1).verification_url.split("=")[1], token);
-  await auth("verify-email", { token }, client).expect(200);
-  return auth("login", data, client).expect(200);
+  assert.equal(mailbox.length, count);
+  await client.get("/api/v1/users").expect(200);
+  return response;
 }
 try {
   await agent.get("/api/v1/users").expect(401);
@@ -46,7 +43,7 @@ try {
   await register(first, agent);
   await Promise.all(
     [first, { ...first, email: first.email.toUpperCase() }].map((d) =>
-      auth("register", d).expect(202),
+      auth("register", d).expect(409),
     ),
   );
   assert.equal(await User.countDocuments(), 1);
@@ -61,13 +58,17 @@ try {
   );
   await new Promise((r) => setTimeout(r, 100));
   await drain();
-  const token = mailbox.at(-1).reset_url.split("=")[1];
+  const otp = mailbox.at(-1).otp;
+  assert.match(otp, /^\d{6}$/);
+  const verify = (email, otp) => auth("verify-reset-otp", { email, otp });
+  await verify(first.email, otp === "111111" ? "222222" : "111111").expect(400);
+  const { token } = (await verify(first.email, otp).expect(200)).body.data;
+  await verify(first.email, otp).expect(400);
   const next = {
     ...first,
     password: "NewExample@1234",
     confirmPassword: "NewExample@1234",
   };
-  await auth("verify-email", { token }).expect(400);
   assert.deepEqual(
     (
       await Promise.all(
@@ -321,26 +322,27 @@ try {
   await auth("forgot-password", { email: "other@example.org" }).expect(202);
   await new Promise((r) => setTimeout(r, 100));
   await drain();
-  const key = mailbox.at(-1).reset_url.split("=")[1];
+  const key = mailbox.at(-1).otp;
   await User.updateOne(
     { email: "other@example.org" },
     { resetUntil: new Date(0) },
   );
-  await auth("reset-password", { ...next, token: key }).expect(400);
+  await verify("other@example.org", key).expect(400);
   const u = await User.findOne({ email: "other@example.org" });
   await User.updateOne({ _id: u.id }, { resetSent: new Date(0) });
   await auth("forgot-password", { email: u.email }).expect(202);
   await new Promise((r) => setTimeout(r, 100));
   await drain();
-  assert.notEqual(mailbox.at(-1).reset_url.split("=")[1], key);
-  await auth("reset-password", { ...next, token: key }).expect(400);
+  const latest = mailbox.at(-1).otp;
+  for (let i = 0; i < 5; i++)
+    await verify(u.email, latest === "000000" ? "111111" : "000000").expect(400);
+  await verify(u.email, latest).expect(400);
   const emailjs = (await import("@emailjs/nodejs")).default;
   const { enqueue } = await import("../src/mail.js");
   const sentMail = [];
   Object.assign(process.env, {
     EMAIL_DRIVER: "emailjs",
     EMAILJS_PASSWORD_CHANGED_TEMPLATE_ID: "notify",
-    EMAILJS_VERIFY_TEMPLATE_ID: "verify",
     EMAILJS_RESET_TEMPLATE_ID: "recovery",
   });
   emailjs.send = async (service, template, params) => {
@@ -359,18 +361,7 @@ try {
   enqueue(u.id, "reset");
   await drain();
   assert.equal(sentMail.at(-1).template, "recovery");
-  assert.match(sentMail.at(-1).params.reset_url, /#token=/);
-  const pending = await User.create({
-    name: "Pending",
-    email: "pending@example.org",
-  });
-  emailjs.send = async (service, template, params) => {
-    assert.equal(template, "verify");
-    throw { status: 400 };
-  };
-  enqueue(pending.id, "verify");
-  await drain();
-  assert.ok(!(await User.findById(pending.id)).emailVerifiedAt);
+  assert.match(sentMail.at(-1).params.otp, /^\d{6}$/);
   console.log("MongoDB integration assertions passed");
 } finally {
   await drain();

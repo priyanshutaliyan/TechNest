@@ -1,7 +1,22 @@
 import axios from "axios";
 import { toast } from "react-hot-toast";
+// Keep local sessions on the Vite host even when .env uses the other loopback name.
+export function localEndpoint(url, fallback) {
+  if (!url) return fallback;
+  if (import.meta.env.DEV) {
+    const target = new URL(url, location.href);
+    const loopback = ["localhost", "127.0.0.1", "[::1]"];
+    if (
+      loopback.includes(location.hostname) &&
+      loopback.includes(target.hostname) &&
+      target.port === "5000"
+    )
+      return fallback;
+  }
+  return url;
+}
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "/api/v1",
+  baseURL: localEndpoint(import.meta.env.VITE_API_URL, "/api/v1"),
   withCredentials: true,
   timeout: 45000,
   headers: { "X-CloudNest": "1" },

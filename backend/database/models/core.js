@@ -18,6 +18,8 @@ export const User = model("User", {
   emailVerifiedAt: Date,
   verify: tokenDigest(),
   reset: tokenDigest(),
+  resetOtp: hidden(String),
+  resetAttempts: hidden(Number),
   verifyUntil: hidden(Date),
   resetUntil: hidden(Date),
   verifySent: Date,

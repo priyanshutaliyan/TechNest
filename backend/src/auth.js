@@ -14,7 +14,7 @@ export async function holdWorkspace(w, response) {
     if (!response.writableFinished) release();
   });
 }
-import { digest, enqueue, opaque } from "./mail.js";
+import { digest, enqueue, opaque, otpHash, mailTemplate } from "./mail.js";
 import { forms, name } from "../shared/validation/account.js";
 import { z } from "zod";
 import bcrypt from "bcrypt";
@@ -44,57 +44,54 @@ export function mountAuth() {
     windowMs: 60000,
     keyGenerator: (r) => digest(String(r.body?.email).trim().toLowerCase()),
   });
-  for (const route of ["register", "resend-verification", "forgot-password"]) {
-    api.post("/auth/" + route, throttle, async (r, s) => {
-      const { email, name, password } = forms[route].parse(r.body);
-      if (route === "forgot-password") {
-        ok(
-          s,
-          "If an eligible account exists, you’ll receive a reset link shortly.",
-          202,
-        );
-        setImmediate(() =>
-          User.findOne({ email })
-            .then((u) => {
-              if (u?.emailVerifiedAt) enqueue(u.id, "reset");
-            })
-            .catch(() => {}),
-        );
-        return;
-      }
-      let u = await User.findOne({ email });
-      if (route === "register" && !u) {
-        try {
-          u = await User.create({
-            name,
-            email,
-            password: await bcrypt.hash(password, 11),
-          });
-        } catch (e) {
-          if (e.code !== 11000) throw e;
-        }
-      }
-      if (u && !u.emailVerifiedAt) enqueue(u.id, "verify");
-      ok(
-        s,
-        { test: env.EMAIL_DRIVER === "test", disabled: !env.EMAIL_DRIVER },
-        202,
-      );
-    });
-  }
-  api.post("/auth/verify-email", async (r, s) => {
-    const { token } = forms["verify-email"].parse(r.body);
-    const u = await User.findOneAndUpdate(
-      {
-        verify: digest(token),
-        verifyUntil: { $gt: new Date() },
-        emailVerifiedAt: null,
-      },
-      { emailVerifiedAt: new Date(), $unset: { verify: 1, verifyUntil: 1 } },
+  api.post("/auth/forgot-password", throttle, async (r, s) => {
+    const { email } = forms["forgot-password"].parse(r.body);
+    check(["emailjs", "test"].includes(env.EMAIL_DRIVER), 400, "Email delivery is disabled.");
+    check(env.EMAIL_DRIVER !== "emailjs" || mailTemplate("reset"), 400, "Password reset email template is not configured.");
+    ok(s, "If this email is registered, check your inbox and spam folder for a 6-digit OTP.", 202);
+    setImmediate(() =>
+      User.findOne({ email })
+        .then((u) => { if (u) enqueue(u.id, "reset"); })
+        .catch(() => {}),
     );
-    check(u, 400, invalid);
-    await record(u.id, "Email verified");
-    ok(s);
+  });
+  api.post("/auth/verify-reset-otp", async (r, s) => {
+    const { email, otp } = forms["verify-reset-otp"].parse(r.body);
+    const query = {
+      email,
+      resetUntil: { $gt: new Date() },
+      resetAttempts: { $lt: 5 },
+    };
+    const token = opaque();
+    const hash = otpHash(email, otp);
+    const user = await User.findOneAndUpdate(
+      { ...query, resetOtp: hash },
+      {
+        $set: { reset: digest("verified:" + token), resetUntil: new Date(Date.now() + 600000) },
+        $unset: { resetOtp: 1, resetAttempts: 1 },
+      },
+    );
+    if (!user) {
+      await User.updateOne(
+        { ...query, resetOtp: { $exists: true, $ne: hash } },
+        { $inc: { resetAttempts: 1 } },
+        { timestamps: false },
+      );
+      check(false, 400, "Invalid or expired OTP. Request another after 5 failed attempts.");
+    }
+    s.set("Cache-Control", "no-store");
+    ok(s, { token });
+  });
+  api.post("/auth/register", throttle, async (r, s) => {
+    const { name, email, password } = forms.register.parse(r.body);
+    let u;
+    try {
+      u = await User.create({ name, email, password: await bcrypt.hash(password, 11) });
+    } catch (e) {
+      if (e.code !== 11000) throw e;
+      check(false, 409, "Account already exists. Please log in.");
+    }
+    await startSession(u, r, s);
   });
   api.post("/auth/login", async (r, s) => {
     const { email, password } = forms.login.parse(r.body);
@@ -104,7 +101,9 @@ export function mountAuth() {
       401,
       "Invalid email or password",
     );
-    check(u.emailVerifiedAt, 403, "Verify your email first");
+    await startSession(u, r, s);
+  });
+  async function startSession(u, r, s) {
     const session = new Session({
       user: u.id,
       active: new Date(),
@@ -117,7 +116,7 @@ export function mountAuth() {
     await session.save();
     s.cookie("nest", token, { ...cookie, expires: session.expires });
     ok(s);
-  });
+  }
   api.post("/auth/reset-password", change);
   api.use(async (r, s, next) => {
     Object.assign(r, await authenticate(r.cookies.nest));
@@ -327,7 +326,6 @@ export async function authenticate(token) {
     (await User.findOne({
       _id: session.user,
       version: payload.v,
-      emailVerifiedAt: { $ne: null },
     }));
   check(user, 401, "Session expired");
   return { user, session };
@@ -355,14 +353,13 @@ async function change(r, s) {
   const q = r.user
     ? { _id: r.user.id, version: r.user.version }
     : {
-        reset: digest(token),
+        reset: digest("verified:" + token),
         resetUntil: { $gt: new Date() },
-        emailVerifiedAt: { $ne: null },
       };
   const u = await User.findOneAndUpdate(q, {
     password: await bcrypt.hash(password, 11),
     $inc: { version: 1 },
-    $unset: { reset: 1, resetUntil: 1, verify: 1, verifyUntil: 1 },
+    $unset: { reset: 1, resetUntil: 1, resetOtp: 1, resetAttempts: 1 },
   });
   check(u, 400, invalid);
   bus.emit("disconnect", u.id);

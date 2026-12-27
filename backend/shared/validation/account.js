@@ -41,9 +41,11 @@ const token = z
 export const forms = {
   register: pair({ name, email }),
   login: z.object({ email, password: old }),
-  "verify-email": z.object({ token }),
   "reset-password": pair({ token }),
   "change-password": pair({ currentPassword: old }),
   "forgot-password": z.object({ email }),
-  "resend-verification": z.object({ email }),
+  "verify-reset-otp": z.object({
+    email,
+    otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit OTP"),
+  }),
 };

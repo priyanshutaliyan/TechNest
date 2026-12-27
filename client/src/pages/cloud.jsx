@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { Folder, UploadCloud, Star, FileText } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, copy, run, date } from "../api";
 import { size } from "../Home";
 import axios from "axios";
+const PdfPreview = lazy(() => import("./PdfPreview"));
 export const expiry = () => {
   const x = prompt("Hours (1, 24, 168, 720) or ISO date", "24");
   if (!x) return;
@@ -14,14 +15,18 @@ export const expiry = () => {
   if (d > Date.now()) return d;
   alert("Enter a future date");
 };
-export async function download(f, w, version) {
+async function fileBlob(f, w, version, signal) {
   const response = await axios.get(api.defaults.baseURL + "/files/" + f._id, {
     params: { version },
+    signal,
     headers: { "x-workspace": w },
     responseType: "blob",
     withCredentials: true,
   });
-  const url = URL.createObjectURL(response.data),
+  return response.data;
+}
+export async function download(f, w, version) {
+  const url = URL.createObjectURL(await fileBlob(f, w, version)),
     a = document.createElement("a");
   a.href = url;
   a.download = f.name;
@@ -90,19 +95,37 @@ export default function Cloud({
       go("/cloud", { replace: true });
     }
   }, []);
-  const view = (f, version) =>
-    run(async () =>
-      show({
-        f,
-        text: await api.get("/files/" + f._id, {
-          params: { version, preview: 1 },
-        }),
-      }),
-    );
+  const pending = useRef();
+  const view = (f, version) => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    show({ f, loading: true });
+    run(async () => {
+      try {
+        if (/^(application\/)?pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+          const blob = await fileBlob(f, w, version, signal);
+          if (!(await blob.slice(0, 1024).text()).includes("%PDF-"))
+            throw new Error("Invalid PDF response");
+          if (!signal.aborted) show({ f, pdf: blob });
+        } else {
+          const text = await api.get("/files/" + f._id, {
+            params: { version, preview: 1 },
+            signal,
+          });
+          if (!signal.aborted) show({ f, text });
+        }
+      } catch {
+        if (!signal.aborted) show({ f, error: true });
+      }
+    });
+  };
   useEffect(() => {
     if (selected && !bin) view(selected);
     else show(null);
-  }, [selected?._id, selected?.current]);
+    return () => pending.current?.abort();
+  }, [selected?._id, selected?.current, w, bin]);
   useEffect(() => {
     if (data.folders.some((f) => f._id === params.get("id")))
       set(params.get("id"));
@@ -207,6 +230,7 @@ export default function Cloud({
           <button
             className="float-right"
             onClick={() => {
+              pending.current?.abort();
               show(null);
               go("/cloud");
             }}
@@ -214,7 +238,15 @@ export default function Cloud({
             Close
           </button>
           <h2>{preview.f.name}</h2>
-          {["jpg", "jpeg", "png", "webp", "gif"].includes(preview.f.type) ? (
+          {preview.loading ? (
+            <p role="status">Loading preview…</p>
+          ) : preview.error ? (
+            <p role="alert">Preview unavailable. Try downloading the file.</p>
+          ) : preview.pdf ? (
+            <Suspense fallback={<p>Loading PDF?</p>}>
+              <PdfPreview blob={preview.pdf} />
+            </Suspense>
+          ) : ["jpg", "jpeg", "png", "webp", "gif"].includes(preview.f.type) ? (
             <img className="max-h-96" src={preview.text} alt={preview.f.name} />
           ) : (
             <pre className="max-h-96 overflow-auto">{preview.text}</pre>

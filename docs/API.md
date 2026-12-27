@@ -7,12 +7,11 @@ The prefix is `/api/v1`. Use JSON except for multipart uploads. Successful respo
 | Method and path | Body | Result |
 | --- | --- | --- |
 | GET /health | — | status up |
-| POST /auth/register | name, email, password, confirmPassword | 202 pending or generic duplicate, local driver flags |
-| POST /auth/resend-verification | email | 202, 60-second dispatch cooldown |
-| POST /auth/verify-email | token | 200 verified or 400 invalid or expired |
-| POST /auth/login | email, password | 200 cookie, 401 mismatch, 403 pending |
+| POST /auth/register | name, email, password, confirmPassword | 200 cookie, 409 duplicate |
+| POST /auth/login | email, password | 200 cookie, 401 mismatch |
+| POST /auth/verify-reset-otp | email, otp | Returns a single-use reset token valid for 10 minutes |
 | POST /auth/forgot-password | email | 202 identical acceptance for well-formed addresses within limits |
-| POST /auth/reset-password | token, password, confirmPassword | 200 session revocation, 400 invalid link |
+| POST /auth/reset-password | token, password, confirmPassword | 200 session revocation, 400 invalid token |
 | POST /auth/change-password | currentPassword, password, confirmPassword | 200 sign in again, 403 current password mismatch |
 | POST /auth/logout | empty | 200 cookie cleared |
 | GET /auth/sessions | — | current ID, sessions, events |

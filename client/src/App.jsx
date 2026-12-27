@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { motion, MotionConfig } from "framer-motion";
-import { api, run, token, report } from "./api";
+import { api, run, token, report, localEndpoint } from "./api";
 import Auth from "./Auth";
 import Landing from "./Landing";
 import Home, { Preview, size } from "./Home";
@@ -183,7 +183,7 @@ function Shell() {
       client;
     import("socket.io-client").then(({ io }) => {
       if (!active) return;
-      client = io(import.meta.env.VITE_SOCKET_URL || undefined, {
+      client = io(localEndpoint(import.meta.env.VITE_SOCKET_URL), {
         withCredentials: true,
       });
       setSocket(client);
@@ -225,7 +225,7 @@ function Shell() {
     </div>
   );
   if (!path) return <Landing theme={theme} preview={<Preview />} />;
-  if (forms[path] && path !== "resend-verification")
+  if (forms[path])
     return (
       <>
         <div className="absolute top-3 right-3">{theme}</div>

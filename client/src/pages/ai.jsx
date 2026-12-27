@@ -62,7 +62,7 @@ export default function AI({ data, action, search }) {
           </div>
         ))}
         <h2>Documents</h2>
-        <p>None selected searches all.</p>
+        <p>Select files to limit answers to those documents.</p>
         {data.files.map((f) => (
           <label className="block" key={f._id}>
             <input
@@ -84,7 +84,7 @@ export default function AI({ data, action, search }) {
         <h2 className="accent">✧ Nest AI</h2>
         <p>
           {data.ai
-            ? "Gemini · Review sources before relying on answers."
+            ? "Gemini · Short answers from your documents or general knowledge."
             : "Local keyword excerpts only · Gemini offline"}
         </p>
         {data.turns
@@ -148,7 +148,7 @@ export default function AI({ data, action, search }) {
             className="w-full"
             required
             value={question}
-            placeholder="Ask about your documents"
+            placeholder="Ask a question or explore your documents"
             onChange={(e) => type(e.target.value)}
           />
           {controller ? (
