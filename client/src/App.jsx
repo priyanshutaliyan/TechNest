@@ -185,7 +185,7 @@ function Shell() {
       if (!active) return;
       client = io(localEndpoint(import.meta.env.VITE_SOCKET_URL), {
         withCredentials: true,
-        ...(vercelProxy ? { transports: ["polling"] } : {}),
+        ...(vercelProxy ? { transports: ["polling"], addTrailingSlash: false } : {}),
       });
       setSocket(client);
       client.on("connect", () => {
