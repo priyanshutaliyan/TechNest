@@ -22,7 +22,12 @@ import jwt from "jsonwebtoken";
 import { rateLimit } from "express-rate-limit";
 import { EventEmitter } from "node:events";
 export const bus = new EventEmitter();
-const cookie = { httpOnly: true, secure: prod, sameSite: "lax", path: "/" };
+const cookie = {
+  httpOnly: true,
+  secure: prod,
+  sameSite: prod ? "none" : "lax",
+  path: "/",
+};
 const record = (user, action) => Event.create({ user, action });
 const invalid = "This link is invalid or has expired";
 export const oid = z.string().regex(/^[a-f0-9]{24}$/);
